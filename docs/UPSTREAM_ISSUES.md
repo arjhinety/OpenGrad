@@ -67,7 +67,7 @@ when the table sat above the sections; it is kept as written.
 | UP-0008 | 2026-10-03 | OpenGrad process | `OURS` | not-applicable | The publication-hygiene scan was not rerun after a rubric edit, so a committed phrase tripped it | Fixed (reworded, scan rerun) |
 | UP-0009 | 2026-10-03 | OpenGrad verification | `OURS` | not-applicable | The triage report checked the flag set against the population it was reporting, i.e. against itself | Fixed (reads the members file) |
 | UP-0010 | 2026-10-03 | OpenGrad verification | `OURS` | not-applicable | Triage `verify` crashed on absent populations; no way to restore them; first `--restore` could write half | Fixed (`BLOCKED_INPUT_MISSING`, `--restore`, check before write) |
-| UP-0011 | 2026-10-03 | OpenGrad registry validation | `OURS` | not-applicable | A malformed `papers.yaml` makes `opengrad-validate` die with a traceback, not a validation error | Open |
+| UP-0011 | 2026-10-03 | OpenGrad registry validation | `OURS` | not-applicable | A malformed `papers.yaml` makes `opengrad-validate` die with a traceback, not a validation error | Fixed (a malformed or unreadable papers.yaml is reported as one reference error) |
 | UP-0012 | 2026-10-03 | OpenGrad runner, agy 1.2.x | `OURS` (+ `UNCLEAR` upstream) | not-filed | agy ran labelling batches with every tool auto-approved: web search, and file browsing outside its empty directory | Gated in the runner (2026-10-04); upstream part open |
 | UP-0013 | 2026-10-04 | OpenGrad tests | `OURS` | not-applicable | A pushed commit grew the hygiene allowlist, and a test pinning the credential count failed CI | Fixed (count 3 -> 9, ERRATA §33) |
 | UP-0014 | 2026-10-06 | `tool_use_policy.py`, `study_002_gate.py` | `OURS` | not-applicable | Regression checks are skipped when the baseline lacks the metric; v6 and the gate require only two baseline metrics | Open; no code changed (formulas draft, open question 8) |
@@ -191,6 +191,21 @@ checks with `&&`; `_paper_ids` should reuse the reported load error.
   through, because a pipeline's exit status is the last command's; and a later commit was gated on its tests but
   not on the hygiene scan, which had flagged a home-folder-style path in a new test. Both were caught at once and
   amended before any push. Capture each check's exit code before filtering its output, and gate on every check.
+
+Later line for UP-0011, 2026-12-26: fixed. `validate_references` now catches the load of `docs/references/papers.yaml`
+and returns one error, `papers.yaml: <reason>`, in the style of its `datasets.yaml: ...` message, so `check_references`
+reports FAIL where it raised. The exception is `yaml.scanner.ScannerError`, a `yaml.YAMLError`, which is not a
+`ValueError`: the tuple `(ImportError, OSError, TypeError, ValueError)` that the handlers around `load_yaml` catch
+does not cover it. The `registry/datasets.yaml` load inside `validate_references` had the same gap and is fixed the
+same way. `tests/registry/test_malformed_reference_files.py` holds the regression tests. Before the fix its five
+validator cases failed (`ScannerError` for the unquoted-colon case in each file and through `check_references`,
+`UnicodeDecodeError` for a papers file that is not UTF-8, `TypeError` for a `papers` value that is not a list), and
+all of them pass after it.
+
+Not closed by this: a malformed `registry/datasets.yaml` still ends `opengrad-validate` with the same traceback. It
+raises from `validate._load_datasets`, which `check_structure` and `check_references` call before any validator and
+which catches the same tuple, as the other `load_yaml` callers do. Checked on 2026-12-26 in a temporary tree: both
+checks raised `ScannerError`. Only this entry's `papers.yaml` case is closed end to end.
 
 ## UP-0012 — agy could search the web and browse files during labelling (`OURS`, with an `UNCLEAR` upstream part)
 

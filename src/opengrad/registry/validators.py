@@ -17,6 +17,16 @@ def load_yaml(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def _yaml_error() -> type[Exception]:
+    """PyYAML's base error. A syntax error in a YAML file raises it, and it is not a ValueError."""
+    try:
+        import yaml
+    except ImportError:
+        return ValueError
+    error: type[Exception] = yaml.YAMLError
+    return error
+
+
 def _digest_shaped(value: object) -> bool:
     """True for a bare hex string, which is the only thing we assert a length for."""
     return (
@@ -274,11 +284,14 @@ def validate_references(root: Path) -> list[str]:
     errors: list[str] = []
     try:
         registry = load_yaml(root / "registry/datasets.yaml")
-    except (ImportError, OSError, TypeError, ValueError) as exc:
+    except (ImportError, OSError, TypeError, ValueError, _yaml_error()) as exc:
         return [f"datasets.yaml: {exc}"]
     records = registry.get("datasets", []) if isinstance(registry, dict) else []
     by_id = {str(r.get("id")): r for r in records if isinstance(r, dict)}
-    paper_ids = _paper_ids(root)
+    try:
+        paper_ids = _paper_ids(root)
+    except (ImportError, OSError, TypeError, ValueError, _yaml_error()) as exc:
+        return [f"papers.yaml: {exc}"]
 
     for record in records:
         if not isinstance(record, dict):
