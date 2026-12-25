@@ -60,7 +60,7 @@ when the table sat above the sections; it is kept as written.
 | UP-0001 | 2026-10-03 | OpenGrad tests | `OURS` | not-applicable | A test imported `huggingface_hub`, which CI's dev extra does not install | Fixed (`pytest.importorskip`) |
 | UP-0002 | 2026-10-02 | OpenGrad tests | `OURS` | not-applicable | Two fixtures differed only by case (`c0-s0.yaml`, `C0-s0.yaml`); Linux saw a duplicate | Fixed (37088b6) |
 | UP-0003 | 2026-10-03 | pyarrow 25.0.1 | `UNCLEAR` | not-filed | No type information shipped, so mypy reports `import-untyped` | Worked around (`# type: ignore[import-untyped]`) |
-| UP-0004 | 2026-10-03 | OpenGrad CI | `OURS` | not-applicable | Pinned `actions/checkout` and `actions/setup-node` v4.4.0 run on deprecated Node.js 20 | Open: bump the pins |
+| UP-0004 | 2026-10-03 | OpenGrad CI | `OURS` | not-applicable | Pinned `actions/checkout` and `actions/setup-node` v4.4.0 run on deprecated Node.js 20 | Fixed (pins moved to Node.js 24 releases, 2026-12-26) |
 | UP-0005 | 2026-10-03 | huggingface_hub 1.29.0 | `NOT A BUG` | not-applicable | `LocalEntryNotFoundError` is a `FileNotFoundError`, so catching the latter also hides a cache miss | Handled (`flag_set._input_missing`) |
 | UP-0006 | before 2026-10-03 | agy 1.2.14 (Gemini CLI) | `UNCLEAR` | not-filed | Ignores standard input when started from Python | Worked around (input as a file) |
 | UP-0007 | before 2026-10-03 | cline 3.0.66 | `UNCLEAR` | not-filed | `--json` text output interleaves terminal colour codes | Worked around (stripped) |
@@ -130,6 +130,24 @@ release tags to SHAs and bump them. Separately, `ubuntu-latest` moves to Ubuntu 
 change under us then.
 - **Correction (audit, 2026-10-03):** the same run also flags `astral-sh/setup-uv@d4b2f3b6…` (v5.4.2) as Node.js
   20, in both the `test` and `test-windows` jobs. It is a third pin to bump.
+
+Later line for UP-0004, 2026-12-26: fixed. The three pins in `.github/workflows/ci.yml` now name releases whose
+`action.yml` says `runs.using: node24`, each the newest stable release of its action on this date and each tag
+resolved with `git ls-remote` (all three are lightweight tags, so there is no peeled line):
+- `actions/checkout` v4.4.0 -> v7.0.1, `3d3c42e5aac5ba805825da76410c181273ba90b1` (three places);
+- `astral-sh/setup-uv` v5.4.2 -> v10.4.2, `36300bab3f61b84e19f32b6bd26b7897f3c7e951` (two places);
+- `actions/setup-node` v4.4.0 -> v7.2.0, `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` (one place).
+
+The release notes between the old and new tags were read for the inputs the workflow passes and the defaults it
+relies on. `fetch-depth` and `node-version` are unchanged, and `node-version: "20"` in the `mcp` job stays: it is
+the Node.js the MCP tests run on, not the runtime of the action. The workflow passes `setup-uv` no inputs, and the
+changed defaults that reach it are where uv is downloaded from (the Astral mirror first, GitHub as the fallback,
+v10.3.3) and the uv cache: it is no longer pruned before saving (v9.0.0), it is keyed on a wider file list
+(v6.0.0), and the `enable-cache` description at v10.4.2 says a tag push no longer uses it. `checkout` v6.0.0 keeps
+the credentials it persists in a separate file; no step after it uses them. The breaking changes in `checkout`
+v7.0.0 (`pull_request_target` and `workflow_run`) and in `setup-node` v5.0.0 and v6.0.0 (automatic caching from a
+`packageManager` field) do not apply: the workflow runs on `push` and `pull_request`, and
+`integrations/opengrad-mcp/package.json` has no such field. The Ubuntu 26 note above is not part of this fix.
 
 ## UP-0005 — a cache miss is a `FileNotFoundError` (`NOT A BUG`)
 
