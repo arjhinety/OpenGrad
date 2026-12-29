@@ -276,5 +276,6 @@ current state is in [`research/study-002/README.md`](research/study-002/README.m
 | [`upstream/UP-0038.md`](upstream/UP-0038.md) | UP-0038 — run-record stage 3: gaps left for the next slice (`OURS`) |
 | [`upstream/UP-0039.md`](upstream/UP-0039.md) | UP-0039 — agy 1.5.8 reads files with a tool the gate did not allow (`UPSTREAM`) |
 | [`upstream/UP-0040.md`](upstream/UP-0040.md) | UP-0040 — a run with a tweaked config never gets a backup (`OURS`) |
+| [`upstream/UP-0041.md`](upstream/UP-0041.md) | UP-0041 — the validator crashes on a malformed dataset registry (`OURS`) |
 
-176 documents.
+177 documents.

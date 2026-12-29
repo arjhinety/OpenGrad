@@ -97,6 +97,7 @@ when the table sat above the sections; it is kept as written.
 | UP-0038 | 2026-11-13 | `src/opengrad/runrecords/scripts.py`, `src/opengrad/runrecords/record.py`, `src/opengrad/runrecords/inputs.py` | `OURS` | not-applicable | Run-record stage 3 gaps deferred to the slice that fills the expected-exit-code table | Open |
 | UP-0039 | 2026-11-13 | `scripts/agy_tool_gate.py`, `scripts/run_external_annotation.py` | `UPSTREAM` | not-filed | agy 1.5.8 reads files with `read_file` (`Path`), so the tool gate denied every read and gated runs read nothing | Fixed (the gate allows `read_file` of the input file through `Path`, as it allowed `view_file` through `AbsolutePath`) |
 | UP-0040 | 2026-11-13 | `src/opengrad/runrecords/scripts.py` (`_as_reviewed`), `src/opengrad/runrecords/inputs.py` (`entry_scan`) | `OURS` | not-applicable | An approved run made with a tweaked config never got a log backup; now it is backed up once that exact config is pushed | Fixed in ours, 2026-11-13 (config_blobs; the strict rule shipped first, by the owner's decision). The open items below remain |
+| UP-0041 | 2026-12-26 | `src/opengrad/registry/validate.py` (`_load_datasets`) and the other `load_yaml` callers | `OURS` | not-applicable | A malformed `registry/datasets.yaml` makes `opengrad-validate` die with a traceback, not a validation error | Open; code left unchanged by the owner's decision (2026-12-30) |
 
 ---
 
@@ -790,5 +791,27 @@ Also open, from the same audits:
   - Directory arguments are not checked at all.
   - Ancestry trusts this checkout's `refs/remotes/origin/master` (by its full name, so a local branch or tag
     called `origin/master` does not count). That guards against accidents, not against someone editing the ref.
+
+## UP-0041 — the validator crashes on a malformed dataset registry (`OURS`)
+
+Found on 2026-12-26 while closing `docs/upstream/UP-0011.md`, and filed on 2026-12-30 at the owner's word. It is the
+same fault as that entry in a different file. An unquoted value containing a colon and a space makes
+`registry/datasets.yaml` invalid YAML, and PyYAML raises `yaml.scanner.ScannerError`. That class is a
+`yaml.YAMLError`, not a `ValueError`, so a handler written as `except (ImportError, OSError, TypeError, ValueError)`
+around `load_yaml` does not catch it.
+
+Reproduced at df956e9 in a temporary tree holding a copy of the registry with one such value: `check_structure` and
+`check_references` both raised `ScannerError`. Each calls `validate._load_datasets` before its validator, and
+`_load_datasets` has that handler. So the fix for UP-0011, which is inside `validators.validate_references`, is never
+reached for this file.
+
+Reach, counted at df956e9 and not each reproduced: `load_yaml` is called at 20 places in three files under
+`src/opengrad`, and 13 handlers there are written with exactly those four classes. Only the `datasets.yaml` case
+above was run.
+
+Fix to make: catch `yaml.YAMLError` once inside `validators.load_yaml` and raise it again as a `ValueError`, so
+every existing handler reports it, then add a malformed-file test for each check in the style of
+`tests/registry/test_malformed_reference_files.py`. `validators._yaml_error` then has no use and can go. This
+changes what the other validators do on a broken file, which is why it was left out of the UP-0011 fix.
 
 <!-- END GENERATED -->
