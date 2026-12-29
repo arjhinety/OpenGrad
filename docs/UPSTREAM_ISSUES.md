@@ -805,9 +805,9 @@ Reproduced at df956e9 in a temporary tree holding a copy of the registry with on
 `_load_datasets` has that handler. So the fix for UP-0011, which is inside `validators.validate_references`, is never
 reached for this file.
 
-Reach, counted at df956e9 and not each reproduced: `load_yaml` is called at 20 places in three files under
-`src/opengrad`, and 13 handlers there are written with exactly those four classes. Only the `datasets.yaml` case
-above was run.
+Reach, counted at df956e9 and not each reproduced: `validators.load_yaml` is called at 18 places in two files,
+`src/opengrad/registry/validate.py` (10) and `src/opengrad/registry/validators.py` (8), and 13 handlers there are
+written with exactly those four classes. Only the `datasets.yaml` case above was run.
 
 Fix to make: catch `yaml.YAMLError` once inside `validators.load_yaml` and raise it again as a `ValueError`, so
 every existing handler reports it, then add a malformed-file test for each check in the style of
